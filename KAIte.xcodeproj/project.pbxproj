@@ -6,6 +6,11 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		29C0E5692F09115F0030D0AC /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 29C0E5682F09115F0030D0AC /* MarkdownUI */; };
+		29C0E5BF2F097B700030D0AC /* SQLiteData in Frameworks */ = {isa = PBXBuildFile; productRef = 29C0E5BE2F097B700030D0AC /* SQLiteData */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		29C0E54B2F090E980030D0AC /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -52,6 +57,8 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				29C0E5BF2F097B700030D0AC /* SQLiteData in Frameworks */,
+				29C0E5692F09115F0030D0AC /* MarkdownUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -112,6 +119,8 @@
 			);
 			name = KAIte;
 			packageProductDependencies = (
+				29C0E5682F09115F0030D0AC /* MarkdownUI */,
+				29C0E5BE2F097B700030D0AC /* SQLiteData */,
 			);
 			productName = KAIte;
 			productReference = 29C0E53D2F090E970030D0AC /* KAIte.app */;
@@ -195,6 +204,10 @@
 			);
 			mainGroup = 29C0E5342F090E970030D0AC;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
+				29C0E5BD2F097B700030D0AC /* XCRemoteSwiftPackageReference "sqlite-data" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 29C0E53E2F090E970030D0AC /* Products */;
 			projectDirPath = "";
@@ -615,6 +628,38 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.4.1;
+			};
+		};
+		29C0E5BD2F097B700030D0AC /* XCRemoteSwiftPackageReference "sqlite-data" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/sqlite-data";
+			requirement = {
+				kind = exactVersion;
+				version = 1.4.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		29C0E5682F09115F0030D0AC /* MarkdownUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;
+			productName = MarkdownUI;
+		};
+		29C0E5BE2F097B700030D0AC /* SQLiteData */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 29C0E5BD2F097B700030D0AC /* XCRemoteSwiftPackageReference "sqlite-data" */;
+			productName = SQLiteData;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 29C0E5352F090E970030D0AC /* Project object */;
 }
