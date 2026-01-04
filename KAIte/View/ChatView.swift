@@ -13,17 +13,15 @@ import SQLiteData
 @Observable
 @MainActor
 final class ChatViewModel: Sendable {
-    @ObservationIgnored
-    @Dependency(ChatSessionKey.self) var chatSession
-    
     var chat: Chat
-    
-    @ObservationIgnored
-    @FetchAll
-    var messages: [Message]
     var showAid: Bool = false
     var inputText: String = ""
     
+    @ObservationIgnored
+    @Dependency(ChatSessionKey.self) var chatSession
+    @ObservationIgnored
+    @FetchAll
+    var messages: [Message]
     @ObservationIgnored
     @FetchAll
     var blocks: [Block]
@@ -35,17 +33,17 @@ final class ChatViewModel: Sendable {
     
     func send() {
         guard !inputText.isEmpty else {
-            print("Empty")
+            debugPrintBlocks(blocks)
             return
         }
         let text = inputText   // ← ここが重要
         inputText = ""
         
-        Task {
+        Task { [self] in
             do {
-                try await chatSession.send(text, in: chat)
+                try await self.chatSession.send(text, in: chat)
             } catch {
-                print("Failed")
+                print("Failed \(error)")
             }
         }
     }
@@ -118,17 +116,13 @@ struct ChatView: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 TextField("Type a message...", text: $viewModel.inputText)
                     .onKeyPress(keys: [.return]) {_ in
-                        Task{
-                            try await viewModel.send()
-                        }
+                        viewModel.send()
                         return .handled
                     }
             }
             ToolbarItemGroup(placement: .bottomBar) {
                 Button(action: {
-                    Task{
-                        try await viewModel.send()
-                    }
+                    viewModel.send()
                 }) {
                     Label("Send", systemImage: "paperplane.fill")
                 }
@@ -145,3 +139,26 @@ struct ChatView_Previews: PreviewProvider {
     }
 }
 
+
+func debugPrintBlocks(
+    _ blocks: [Block],
+    label: String = "",
+    maxContentLength: Int = 80
+) {
+    print("────────── \(label) ──────────")
+    print("blocks.count =", blocks.count)
+
+    for (index, block) in blocks.enumerated() {
+        let contentPreview = block.content
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .prefix(maxContentLength)
+
+        print("""
+        [\(index)]
+          id: \(block.id)
+          type: \(block.type)
+          content: "\(contentPreview)"
+        """)
+    }
+    print("──────────────────────────────\n")
+}

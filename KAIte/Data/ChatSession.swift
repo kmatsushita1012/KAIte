@@ -13,7 +13,7 @@ enum ChatSessionKey: DependencyKey {
 }
 
 protocol ChatSessionProtocol: Sendable {
-    var isStreaming: Bool { get }
+    var isStreaming: Bool { get async }
     func send(_ message: String, in chat: Chat) async throws
 }
 
@@ -21,7 +21,7 @@ actor ChatSession: ChatSessionProtocol {
     
     @Dependency(MessageRepositoryKey.self) var messageRepository
     @Dependency(BlockRepositoryKey.self) var blockRepository
-    @Dependency(AIClientKey.self) var aiClient
+    @Dependency(FoundationModelClientKey.self) var aiClient
     
     private(set) var isStreaming: Bool = false
     
@@ -36,29 +36,55 @@ actor ChatSession: ChatSessionProtocol {
         isStreaming = true
         let stream = await aiClient.genarate(context: message)
         
-        var streamingBlocks: [Block] = []
-        for try await generatedBlocks in stream {
-            let updateCount = min(streamingBlocks.count, generatedBlocks.count)
-
-            for i in 0..<updateCount {
-                if let content = generatedBlocks[i].content, streamingBlocks[i].content != content {
-                    streamingBlocks[i].content = content
-                    try await blockRepository.update(streamingBlocks[i])
+        var introduction: Block?
+        var foreign: Block?
+        var native: Block?
+        var conclusion: Block?
+        for try await response in stream {
+            // 導入
+            if let content = response.introduction?.content {
+                if var introduction, let newContetnt = response.introduction?.content {
+                    introduction.content = newContetnt
+                    try await update(introduction)
+                } else {
+                    let block: Block = .init(id: UUID(), messageId: aiMessage.id, type: .plainText, content: content)
+                    try await add(block)
+                    introduction = block
                 }
             }
-
-            if generatedBlocks.count > streamingBlocks.count {
-                for i in streamingBlocks.count..<generatedBlocks.count {
-                    guard let block = Block.generated(
-                        from: generatedBlocks[i],
-                        messageId: aiMessage.id
-                    ) else { continue }
-
-                    streamingBlocks.append(block)
-                    try await blockRepository.add(streamingBlocks[i])
+            
+            // 結果
+            if let foreignContent = response.result?.foreignContent,
+               let nativeContent = response.result?.nativeContent {
+                if var foreign, var native {
+                    foreign.content = foreignContent
+                    native.content = nativeContent
+                    try await update(foreign)
+                    try await update(native)
+                } else {
+                    let newForeign: Block = .init(id: UUID(), messageId: aiMessage.id, type: .codeForeign, content: foreignContent)
+                    let newNative: Block = .init(id: UUID(), messageId: aiMessage.id, type: .codeNative, content: nativeContent)
+                    try await add(newForeign)
+                    try await add(newNative)
+                    foreign = newForeign
+                    native = newNative
+                }
+            }
+            
+            // 結論
+            if let content = response.conclusion?.content {
+                if var conclusion, let newContetnt = response.conclusion?.content {
+                    conclusion.content = newContetnt
+                    try await update(conclusion)
+                } else {
+                    let block: Block = .init(id: UUID(), messageId: aiMessage.id, type: .plainText, content: content)
+                    try await add(block)
+                    conclusion = block
                 }
             }
         }
+        isStreaming = false
+        print("done")
     }
     
     private func saveUserMessage(_ text: String, chatId: Chat.ID) async throws {
@@ -71,5 +97,13 @@ actor ChatSession: ChatSessionProtocol {
         let message = Message(id: UUID(), chatId: chatId, role: .ai)
         try await messageRepository.add(message)
         return message
+    }
+    
+    private func update(_ block: Block) async throws {
+        try await blockRepository.update(block)
+    }
+    
+    private func add(_ block: Block) async throws {
+        try await blockRepository.add(block)
     }
 }

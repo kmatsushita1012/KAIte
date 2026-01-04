@@ -39,26 +39,6 @@ struct Block: Entity, Identifiable {
 }
 
 @Generable()
-struct GeneratedBlock: Entity {
-    var type: BlockType
-    var content: String
-}
-
-extension Block {
-    static func generated(from block: GeneratedBlock.PartiallyGenerated, messageId: Message.ID) -> Self? {
-        guard let type = block.type,
-              let content = block.content else {
-            return nil
-        }
-        return .init(id: UUID(),
-              messageId: messageId,
-              type: type,
-              content: content
-        )
-    }
-}
-
-@Generable()
 enum BlockType: String, Entity, QueryBindable {
     case plainText      // 普通の文章／説明
     case codeForeign    // AI生成外国語
