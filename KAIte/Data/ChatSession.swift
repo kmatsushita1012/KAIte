@@ -40,18 +40,23 @@ actor ChatSession: ChatSessionProtocol {
         var chat = chat
         guard !message.isEmpty else { throw SomeError.unknown  }
         
-        let exist = try await chatRepository.exist(id: chat.id)
-        if !exist {
-            chat.title = try await foundationModel.title(message)
-            try await chatRepository.add(chat)
-        } else {
-            chat.lastUpdated = Date()
-            try await chatRepository.update(chat)
-        }
-        
         try await saveUserMessage(message, chatId: chat.id)
         
+        
         isStreaming = true
+        Task{
+            let exist = try await chatRepository.exist(id: chat.id)
+            if !exist {
+//                let result = try await foundationModel.title(message)
+                chat.title = message
+                
+                try await chatRepository.add(chat)
+            } else {
+                chat.lastUpdated = Date()
+                try await chatRepository.update(chat)
+            }
+        }
+        
         return AsyncThrowingStream { continuation in
                Task {
                    do {

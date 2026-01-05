@@ -62,9 +62,9 @@ actor FoundationModelClient: FoundationModelClientProtocol {
                     }
                     if session.isResponding { return }
                     
-                    let stream = session.streamResponse(to: context)
+                    let stream = session.streamResponse(to: context, generating: Output.self)
                     for try await partial in stream {
-                        continuation.yield(partial.content)
+                        continuation.yield(partial.content.text)
                     }
                 }
                 
@@ -90,9 +90,6 @@ actor FoundationModelClient: FoundationModelClientProtocol {
     func title(_ context: String) async throws -> String {
         let session = LanguageModelSession(model: Self.makeModel(), instructions: PromptGuide.titleSystemPrompt)
         let result = try await session.respond(to: context)
-        if result.content.isEmpty {
-            return "無題のチャット"
-        }
         return result.content
     }
     
@@ -124,6 +121,33 @@ actor FoundationModelClient: FoundationModelClientProtocol {
     }
     
     private static func makeModel() -> SystemLanguageModel {
-        .init(useCase: .general, guardrails: .default)
+        .init(useCase: .general, guardrails: .permissiveContentTransformations)
     }
+}
+
+@Generable
+struct Output: Entity {
+
+    @Guide(description: PromptGuide.supportGuide)
+    let support: String?
+    
+    @Guide(description: PromptGuide.artifactGuide)
+    let artifact: String?
+}
+
+extension Output.PartiallyGenerated {
+    var text: String {
+        let supportText = support ?? ""
+        let artifactText = artifact ?? ""
+        let codeBlock = artifactText.isEmpty ? "" : """
+        ```
+        \(artifactText)
+        ```
+        """
+        return """
+        \(supportText) 
+        \(codeBlock)
+        """
+    }
+    
 }

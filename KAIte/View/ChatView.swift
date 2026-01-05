@@ -17,7 +17,7 @@ final class ChatViewModel {
     @ObservationIgnored
     @FetchOne var chat: Chat
     var showAid: Bool = false
-    var inputText: String = ""
+    var inputText: String = "HTTPSについてのレポートを英語で作成"
     
     @ObservationIgnored
     @Shared var isStreaming: Bool
