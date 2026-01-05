@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		29A77B1B2F0A89CA0090D27D /* Sharing in Frameworks */ = {isa = PBXBuildFile; productRef = 29A77B1A2F0A89CA0090D27D /* Sharing */; };
 		29C0E5692F09115F0030D0AC /* MarkdownUI in Frameworks */ = {isa = PBXBuildFile; productRef = 29C0E5682F09115F0030D0AC /* MarkdownUI */; };
 		29C0E5BF2F097B700030D0AC /* SQLiteData in Frameworks */ = {isa = PBXBuildFile; productRef = 29C0E5BE2F097B700030D0AC /* SQLiteData */; };
 /* End PBXBuildFile section */
@@ -57,6 +58,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				29A77B1B2F0A89CA0090D27D /* Sharing in Frameworks */,
 				29C0E5BF2F097B700030D0AC /* SQLiteData in Frameworks */,
 				29C0E5692F09115F0030D0AC /* MarkdownUI in Frameworks */,
 			);
@@ -121,6 +123,7 @@
 			packageProductDependencies = (
 				29C0E5682F09115F0030D0AC /* MarkdownUI */,
 				29C0E5BE2F097B700030D0AC /* SQLiteData */,
+				29A77B1A2F0A89CA0090D27D /* Sharing */,
 			);
 			productName = KAIte;
 			productReference = 29C0E53D2F090E970030D0AC /* KAIte.app */;
@@ -207,6 +210,7 @@
 			packageReferences = (
 				29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */,
 				29C0E5BD2F097B700030D0AC /* XCRemoteSwiftPackageReference "sqlite-data" */,
+				29A77B192F0A89CA0090D27D /* XCRemoteSwiftPackageReference "swift-sharing" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 29C0E53E2F090E970030D0AC /* Products */;
@@ -421,7 +425,7 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
@@ -433,7 +437,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -465,7 +469,7 @@
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphonesimulator*]" = UIStatusBarStyleDefault;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.2;
@@ -477,7 +481,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
@@ -630,6 +634,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		29A77B192F0A89CA0090D27D /* XCRemoteSwiftPackageReference "swift-sharing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-sharing.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.7.4;
+			};
+		};
 		29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/gonzalezreal/swift-markdown-ui.git";
@@ -649,6 +661,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		29A77B1A2F0A89CA0090D27D /* Sharing */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 29A77B192F0A89CA0090D27D /* XCRemoteSwiftPackageReference "swift-sharing" */;
+			productName = Sharing;
+		};
 		29C0E5682F09115F0030D0AC /* MarkdownUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 29C0E5672F09115F0030D0AC /* XCRemoteSwiftPackageReference "swift-markdown-ui" */;

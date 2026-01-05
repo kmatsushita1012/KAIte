@@ -8,6 +8,38 @@
 import SwiftUI
 import SQLiteData
 
+@Observable
+final class RootViewModel {
+    @ObservationIgnored
+    @FetchAll var chats: [Chat]
+    
+    var current: Chat = .init(id: UUID(), title: "", lastUpdated: Date())
+    var isSidebarOpen: Bool = false
+    
+    @ObservationIgnored
+    @Dependency(ChatSessionKey.self) var chatSession
+    
+    func select(_ chat: Chat){
+        current = chat
+        isSidebarOpen = false
+        Task {
+            await chatSession.reload()
+        }
+    }
+    
+    func add() {
+        current = .init(id: UUID(), title: "", lastUpdated: Date())
+        isSidebarOpen = false
+        Task{
+            await chatSession.create()
+        }
+    }
+    
+    func sidebarClosed() -> Void {
+        isSidebarOpen = false
+    }
+}
+
 struct RootView: View {
     @Bindable var viewModel: RootViewModel
     
@@ -47,46 +79,59 @@ struct RootView: View {
     
     @ViewBuilder
     var sidebarLayer: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 16) {
-                sidebar
-                Spacer()
+        ZStack(alignment: .leading) {
+            
+            // ① 背景タップ検知レイヤー（枠外）
+            Color.black.opacity(0.01)
+                .ignoresSafeArea()
+                .onTapGesture {
+                    viewModel.sidebarClosed()
+                }
+            GeometryReader { geometry in
+                VStack {
+                    HStack(alignment: .top, spacing: 0) { // 左に寄せるためHStackでwrap
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: 16) {
+                                sidebar
+                            }
+                            .padding()
+                        }
+                        .frame(maxHeight: .infinity)
+                        Spacer()
+                    }
+                }
+                .frame(width: geometry.size.width * 0.8, alignment: .topLeading)
+                .frame(maxHeight: .infinity, alignment: .top) // VStackを縦いっぱいに
+                .glassEffect(.regular, in: .rect(cornerRadius: 16.0))
             }
             .padding()
-            .frame(width: 128)
-            .frame(maxHeight: .infinity)
-            .glassEffect(.regular, in: .rect(cornerRadius: 16.0))
-            .padding(.horizontal)
-            Spacer()
         }
     }
     
     @ViewBuilder
     var sidebar: some View {
+        NavigationLink(destination: { SettingsView(viewModel: .init())}) {
+            Label("設定", systemImage: "gearshape")
+        }
+        .tint(.primary)
+        Button(action: {viewModel.add()}) {
+            Label("追加", systemImage: "plus.circle")
+        }
+        .buttonStyle(.plain)
+        Divider()
         ForEach(viewModel.chats) { chat in
             Button(action: {viewModel.select(chat)}) {
                 Label(chat.title, systemImage: "")
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .buttonStyle(.plain)
-            
+            Divider()
         }
     }
 }
 
-
-@Observable
-final class RootViewModel {
-    @ObservationIgnored
-    @FetchAll
-    var chats: [Chat]
-    var current: Chat = .init(id: UUID(), title: "Hello", lastUpdated: Date())
-    var isSidebarOpen: Bool = false
-    
-    func select(_ chat: Chat){
-        current = chat
-        isSidebarOpen = false
-    }
-}
 
 #Preview {
     RootView(viewModel: .init())

@@ -8,42 +8,56 @@
 import SwiftUI
 import MarkdownUI
 import SQLiteData
+import Sharing
 
 // MARK: - ViewModel
 @Observable
 @MainActor
-final class ChatViewModel: Sendable {
-    var chat: Chat
+final class ChatViewModel {
+    @ObservationIgnored
+    @FetchOne var chat: Chat
     var showAid: Bool = false
     var inputText: String = ""
     
     @ObservationIgnored
-    @Dependency(ChatSessionKey.self) var chatSession
-    @ObservationIgnored
-    @FetchAll
-    var messages: [Message]
-    @ObservationIgnored
-    @FetchAll
-    var blocks: [Block]
+    @Shared var isStreaming: Bool
     
+    @ObservationIgnored
+    @Dependency(ChatSessionKey.self) var chatSession
+    
+    @ObservationIgnored
+    @FetchAll var messages: [Message]
+    
+    var current: String? = nil
+
     init(_ chat: Chat) {
-        self.chat = chat
+        _chat = FetchOne(wrappedValue: chat, Chat.where{ $0.id == chat.id })
         _messages = FetchAll(Message.where{ $0.chatId.eq(chat.id)})
+        _isStreaming = Shared(value: false)
     }
     
     func send() {
         guard !inputText.isEmpty else {
-            debugPrintBlocks(blocks)
             return
         }
-        let text = inputText   // ← ここが重要
+        let text = inputText
         inputText = ""
+        $isStreaming.withLock{ $0 = true }
         
         Task { [self] in
             do {
-                try await self.chatSession.send(text, in: chat)
+                let stream = try await self.chatSession.send(text, in: chat)
+                for try await content in stream {
+                    await MainActor.run {
+                        current = content
+                    }
+                }
             } catch {
                 print("Failed \(error)")
+            }
+            await MainActor.run {
+                current = nil
+                self.$isStreaming.withLock{ $0 = false }
             }
         }
     }
@@ -53,83 +67,67 @@ final class ChatViewModel: Sendable {
 struct ChatView: View {
     @Bindable var viewModel: ChatViewModel
     @State var showJapaneseAid: Bool = false
+    @FocusState private var isInputFocused: Bool
     
     init(_ viewModel: ChatViewModel){
         self.viewModel = viewModel
     }
     
     var body: some View {
-        HStack(spacing: 0) {
-            // メインチャットペイン
-            VStack {
-                ScrollViewReader { scrollProxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            ForEach(viewModel.messages) { message in
-                                switch message.role {
-                                case .user:
-                                    UserBubble(viewModel: .init(message))
-                                case .ai:
-                                    AIBubble(viewModel: .init(message))
-                                }
+        VStack {
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(viewModel.messages) { message in
+                            switch message.role {
+                            case .user:
+                                UserBubble(viewModel: .init(message))
+                                    .id(message.id)
+                            case .ai:
+                                AIBubble(viewModel: .init(message, isStreaming: viewModel.$isStreaming))
+                                    .id(message.id)
                             }
                         }
-                        .padding()
-                    }
-                    .onChange(of: (viewModel.messages.count)) {
-                        scrollProxy.scrollTo(viewModel.messages.last?.id)
-                    }
-                }
-            }
-            .frame(minWidth: 300)
-            
-            Divider()
-            
-            // 補助ペイン
-            if showJapaneseAid {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        ForEach(viewModel.messages, id: \.id) { msg in
-                            if (msg.role == .ai) {
-                                // 英文に連動した翻訳・注釈
-//                                ForEach(msg.blocks) { block in
-//                                    JapaneseAidBubble(englishText: block.content)
-//                                }
-                                
-                            }
+                        if viewModel.isStreaming, let content = viewModel.current {
+                            AIStreamBubble(content: content)
+                                .id("streaming")
+                            
                         }
                     }
                     .padding()
                 }
-                .frame(minWidth: 250)
+                .onChange(of: viewModel.current) { scrollProxy.scrollTo("streaming") }
+                .onChange(of: viewModel.messages.last?.content){ scrollProxy.scrollTo(viewModel.messages.last?.id) }
             }
         }
         .toolbar {
             ToolbarItem(placement: .title) {
                 Text(viewModel.chat.title)
             }
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: { viewModel.showAid.toggle() }) {
-                    Text(viewModel.showAid ? "Hide JP Aid" : "Show JP Aid")
-                }
-            }
-            ToolbarItemGroup(placement: .bottomBar) {
-                TextField("Type a message...", text: $viewModel.inputText)
-                    .onKeyPress(keys: [.return]) {_ in
+        }
+        .safeAreaInset(edge: .bottom) {
+            GlassEffectContainer {
+                HStack(alignment: .bottom) {
+                    DynamicHeightTextEditor(text: $viewModel.inputText, placeholder: "質問してみましょう", maxHeight: 320)
+                        .padding(.horizontal, 8)
+                        .focused($isInputFocused)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 26))
+                    
+                    Button(action: {
+                        isInputFocused = false
                         viewModel.send()
-                        return .handled
+                    }) {
+                        Image(systemName: "paperplane.fill")
+                            .tint(.primary)
+                            .padding()
                     }
-            }
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button(action: {
-                    viewModel.send()
-                }) {
-                    Label("Send", systemImage: "paperplane.fill")
+                    .disabled(viewModel.isStreaming)
+                    .glassEffect()
                 }
+                .padding()
             }
         }
     }
-    
 }
 
 // MARK: - Preview
@@ -140,25 +138,3 @@ struct ChatView_Previews: PreviewProvider {
 }
 
 
-func debugPrintBlocks(
-    _ blocks: [Block],
-    label: String = "",
-    maxContentLength: Int = 80
-) {
-    print("────────── \(label) ──────────")
-    print("blocks.count =", blocks.count)
-
-    for (index, block) in blocks.enumerated() {
-        let contentPreview = block.content
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .prefix(maxContentLength)
-
-        print("""
-        [\(index)]
-          id: \(block.id)
-          type: \(block.type)
-          content: "\(contentPreview)"
-        """)
-    }
-    print("──────────────────────────────\n")
-}

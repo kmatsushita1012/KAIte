@@ -11,20 +11,13 @@ import Dependencies
 import SQLiteData
 
 @Observable
-@MainActor
 final class UserBubbleViewModel {
     @ObservationIgnored
-    @Dependency(BlockRepositoryKey.self) var repository
     
     let message: Message
     
-    @ObservationIgnored
-    @FetchAll
-    var blocks: [Block]
-    
     init(_ message: Message){
         self.message = message
-        self._blocks = FetchAll(Block.where{ $0.messageId.eq(message.id) })
     }
 }
 
@@ -35,9 +28,7 @@ struct UserBubble: View {
         HStack {
             Spacer()
             VStack{
-                ForEach(viewModel.blocks){ block in
-                    Markdown(block.content)
-                }
+                Markdown(viewModel.message.content)
             }
             .padding(8)
             .background(Color.green.opacity(0.2))

@@ -28,14 +28,7 @@ struct MyApp: App {
                     CREATE TABLE "messages" (
                         "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
                         "chatId" TEXT NOT NULL,
-                        "role" TEXT NOT NULL
-                    )
-                """).execute(db)
-                try #sql("""
-                    CREATE TABLE "blocks" (
-                        "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
-                        "messageId" TEXT NOT NULL,
-                        "type" TEXT NOT NULL,
+                        "role" TEXT NOT NULL,
                         "content" TEXT NOT NULL
                     )
                 """).execute(db)
