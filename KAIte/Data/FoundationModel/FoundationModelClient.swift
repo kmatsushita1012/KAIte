@@ -129,7 +129,7 @@ actor FoundationModelClient: FoundationModelClientProtocol {
 struct Output: Entity {
 
     @Guide(description: PromptGuide.supportGuide)
-    let support: String?
+    let support: String
     
     @Guide(description: PromptGuide.artifactGuide)
     let artifact: String?
