@@ -17,8 +17,13 @@ final class ChatViewModel {
     @ObservationIgnored
     @FetchOne var chat: Chat
     var showAid: Bool = false
-    var inputText: String = "HTTPSについてのレポートを英語で作成"
-    
+    var inputText: String = {
+        #if DEBUG
+        "HTTPSについてのレポートを、本文を英語で作成"
+        #else
+        ""
+        #endif
+    }()
     @ObservationIgnored
     @Shared var isStreaming: Bool
     
@@ -28,11 +33,17 @@ final class ChatViewModel {
     @ObservationIgnored
     @FetchAll var messages: [Message]
     
-    var current: String? = nil
+    var current: [Block]? = nil
+    
+    var lastUserMessageId: Message.ID? {
+        messages.last{ $0.role == .user }?.id
+    }
+    
+    private var task: Task<Void, Error>?
 
     init(_ chat: Chat) {
         _chat = FetchOne(wrappedValue: chat, Chat.where{ $0.id == chat.id })
-        _messages = FetchAll(Message.where{ $0.chatId.eq(chat.id)})
+        _messages = FetchAll(Message.where{ $0.chatId.eq(chat.id)}.order{ $0.createdAt.asc() })
         _isStreaming = Shared(value: false)
     }
     
@@ -44,10 +55,11 @@ final class ChatViewModel {
         inputText = ""
         $isStreaming.withLock{ $0 = true }
         
-        Task { [self] in
+        task = Task { [self] in
             do {
                 let stream = try await self.chatSession.send(text, in: chat)
                 for try await content in stream {
+                    try Task.checkCancellation()
                     await MainActor.run {
                         current = content
                     }
@@ -59,6 +71,16 @@ final class ChatViewModel {
                 current = nil
                 self.$isStreaming.withLock{ $0 = false }
             }
+        }
+    }
+    
+    func stopStreaming() {
+        task?.cancel()
+        Task { [self] in
+            try? await self.chatSession.stop()
+        }
+        $isStreaming.withLock{
+            $0 = false
         }
     }
 }
@@ -75,29 +97,10 @@ struct ChatView: View {
     
     var body: some View {
         VStack {
-            ScrollViewReader { scrollProxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        ForEach(viewModel.messages) { message in
-                            switch message.role {
-                            case .user:
-                                UserBubble(viewModel: .init(message))
-                                    .id(message.id)
-                            case .ai:
-                                AIBubble(viewModel: .init(message, isStreaming: viewModel.$isStreaming))
-                                    .id(message.id)
-                            }
-                        }
-                        if viewModel.isStreaming, let content = viewModel.current {
-                            AIStreamBubble(content: content)
-                                .id("streaming")
-                            
-                        }
-                    }
-                    .padding()
-                }
-                .onChange(of: viewModel.current) { scrollProxy.scrollTo("streaming") }
-                .onChange(of: viewModel.messages.last?.content){ scrollProxy.scrollTo(viewModel.messages.last?.id) }
+            if viewModel.messages.isEmpty {
+                placeholder
+            } else {
+                scrollView
             }
         }
         .toolbar {
@@ -112,20 +115,84 @@ struct ChatView: View {
                         .padding(.horizontal, 8)
                         .focused($isInputFocused)
                         .glassEffect(.regular, in: .rect(cornerRadius: 26))
-                    
-                    Button(action: {
-                        isInputFocused = false
-                        viewModel.send()
-                    }) {
-                        Image(systemName: "paperplane.fill")
-                            .tint(.primary)
-                            .padding()
+                    if !viewModel.isStreaming {
+                        Button(action: {
+                            isInputFocused = false
+                            viewModel.send()
+                        }) {
+                            Image(systemName: "paperplane.fill")
+                                .tint(.primary)
+                                .padding()
+                        }
+                        .glassEffect()
+                    } else {
+                        Button(action: {
+                            isInputFocused = false
+                            viewModel.stopStreaming()
+                        }) {
+                            Image(systemName: "pause.fill")
+                                .tint(.primary)
+                                .padding()
+                        }
+                        .glassEffect()
                     }
-                    .disabled(viewModel.isStreaming)
-                    .glassEffect()
+                    
                 }
                 .padding()
             }
+        }
+    }
+    
+    @ViewBuilder
+    var placeholder: some View {
+        Spacer()
+        Text("""
+        例:「〇〇についてのレポートを、
+         本文を英語で作成してください」
+        """)
+            .padding()
+            .foregroundColor(.secondary)
+            .frame(alignment: .center)
+        Spacer()
+    }
+    
+    @ViewBuilder
+    var scrollView: some View {
+        GeometryReader{ proxy in
+            ScrollViewReader { scrollProxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(viewModel.messages) { message in
+                            switch message.role {
+                            case .user:
+                                UserBubble( .init(message))
+                                    .id(message.id)
+                            case .ai:
+                                AIBubble(.init(message, isStreaming: viewModel.$isStreaming))
+                                    .id(message.id)
+                            }
+                        }
+                        if viewModel.isStreaming, let current = viewModel.current {
+                            AIStreamBubble(current)
+                        }
+                        if viewModel.isStreaming {
+                            Spacer(minLength: proxy.size.height)
+                        }
+                    }
+                    .padding()
+                }
+                .onChange(of: viewModel.lastUserMessageId) {
+                    if let id = viewModel.lastUserMessageId {
+                        scrollProxy.scrollTo(id, anchor: .top)
+                    }
+                }
+            }
+        }
+    }
+    
+    func scroll(scrollProxy: inout ScrollViewProxy){
+        if let id = viewModel.lastUserMessageId {
+            scrollProxy.scrollTo(id)
         }
     }
 }
@@ -133,7 +200,7 @@ struct ChatView: View {
 // MARK: - Preview
 struct ChatView_Previews: PreviewProvider {
     static var previews: some View {
-        ChatView(.init(.init(id: UUID(), title: "タイトル", lastUpdated: Date())))
+        ChatView(.init(.init(id: UUID(), title: "タイトル", lastUpdated: Date(), createdAt: .now)))
     }
 }
 

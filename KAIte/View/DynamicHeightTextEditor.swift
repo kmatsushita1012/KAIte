@@ -19,6 +19,7 @@ struct DynamicHeightTextEditor: View {
                 if text.isEmpty {
                     Text(placeholder)
                         .foregroundColor(.gray)
+                        
                 } else {
                     Text(text)
                 }
@@ -28,7 +29,10 @@ struct DynamicHeightTextEditor: View {
             .foregroundColor(.clear)
             .padding(.horizontal, 5)
             .padding(.vertical, 10)
-            .background(TextEditor(text: $text).offset(y: 1.8))
+            .background(
+                TextEditor(text: $text).offset(y: 1.8)
+                    .scrollContentBackground(Visibility.hidden)
+            )
         }
         .frame(minHeight: 52, maxHeight: maxHeight) // テキストエディタの最大サイズを設定する
         .fixedSize(horizontal: false, vertical: true) // テキストエディタの最大サイズを設定する

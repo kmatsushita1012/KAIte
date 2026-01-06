@@ -15,7 +15,6 @@ enum FoundationModelClientKey: DependencyKey {
 
 protocol FoundationModelClientProtocol: Sendable {
     func chat(context: String) async -> AsyncThrowingStream<String, Error>
-    func title(_ context: String) async throws -> String
     func reset() async
 }
 
@@ -47,24 +46,14 @@ actor FoundationModelClient: FoundationModelClientProtocol {
             Task {
                 func streamOnce(using session: LanguageModelSession) async throws {
                     if !isAvailable {
-                        let text = """
-                            この端末ではApple Intelligenceが利用できません。
-                            対応している端末の場合はApple Intelligenceを有効にしてください
-                            """
-                        var current = ""
-                                    
-                        for char in text {
-                            current.append(char)
-                            try await Task.sleep(nanoseconds: 30_000_000) // 0.3秒
-                            continuation.yield(current)
-                        }
+                        continuation.yield(unavailableErrorMessage)
                         return
                     }
                     if session.isResponding { return }
                     
-                    let stream = session.streamResponse(to: context, generating: Output.self)
+                    let stream = session.streamResponse(to: context)
                     for try await partial in stream {
-                        continuation.yield(partial.content.text)
+                        continuation.yield(partial.content)
                     }
                 }
                 
@@ -80,17 +69,15 @@ actor FoundationModelClient: FoundationModelClientProtocol {
                     } catch {
                         continuation.finish(throwing: error)
                     }
+                } catch let error as LanguageModelSession.GenerationError {
+                    continuation.yield(unavailableErrorMessage)
+                    continuation.finish()
                 } catch {
+                    continuation.yield(unknownErrorMessage)
                     continuation.finish(throwing: error)
                 }
             }
         }
-    }
-    
-    func title(_ context: String) async throws -> String {
-        let session = LanguageModelSession(model: Self.makeModel(), instructions: PromptGuide.titleSystemPrompt)
-        let result = try await session.respond(to: context)
-        return result.content
     }
     
     private func resetIfNeeded() {
@@ -121,33 +108,15 @@ actor FoundationModelClient: FoundationModelClientProtocol {
     }
     
     private static func makeModel() -> SystemLanguageModel {
-        .init(useCase: .general, guardrails: .permissiveContentTransformations)
-    }
-}
-
-@Generable
-struct Output: Entity {
-
-    @Guide(description: PromptGuide.supportGuide)
-    let support: String
-    
-    @Guide(description: PromptGuide.artifactGuide)
-    let artifact: String?
-}
-
-extension Output.PartiallyGenerated {
-    var text: String {
-        let supportText = support ?? ""
-        let artifactText = artifact ?? ""
-        let codeBlock = artifactText.isEmpty ? "" : """
-        ```
-        \(artifactText)
-        ```
-        """
-        return """
-        \(supportText) 
-        \(codeBlock)
-        """
+        .init(useCase: .general, guardrails: .default)
     }
     
+    private let unavailableErrorMessage: String = """
+        この端末ではApple Intelligenceが利用できません。
+        対応している端末の場合はApple Intelligenceを有効にしてください
+        """
+    
+    private let unknownErrorMessage: String = "予期しないエラーが発生しました。"
 }
+
+

@@ -32,15 +32,19 @@ struct SettingsView: View {
     
     var body: some View {
         Form {
-            nativeLanguage
+            general
             debugMenu
         }
+        .navigationTitle("設定")
+        .navigationBarTitleDisplayMode(.inline)
     }
     
     @ViewBuilder
-    var nativeLanguage: some View {
+    var general: some View {
         Section {
-            Text("ネイティブ言語")
+            NavigationLink("よくある質問"){
+                QuestionListView()
+            }
         }
     }
     

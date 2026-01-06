@@ -9,18 +9,25 @@ import SwiftUI
 import SQLiteData
 
 @Observable
+@MainActor
 final class RootViewModel {
     @ObservationIgnored
     @FetchAll var chats: [Chat]
     
-    var current: Chat = .init(id: UUID(), title: "", lastUpdated: Date())
     var isSidebarOpen: Bool = false
     
     @ObservationIgnored
     @Dependency(ChatSessionKey.self) var chatSession
     
+    var chatViewModel: ChatViewModel
+    
+    init () {
+        chatViewModel = .init(.init(id: UUID(), title: "", lastUpdated: Date(), createdAt: .now))
+        self._chats = FetchAll(Chat.order{ $0.lastUpdated.desc() })
+    }
+    
     func select(_ chat: Chat){
-        current = chat
+        chatViewModel = .init(chat)
         isSidebarOpen = false
         Task {
             await chatSession.reload()
@@ -28,7 +35,7 @@ final class RootViewModel {
     }
     
     func add() {
-        current = .init(id: UUID(), title: "", lastUpdated: Date())
+        chatViewModel = .init(.init(id: UUID(), title: "", lastUpdated: Date(), createdAt: .now))
         isSidebarOpen = false
         Task{
             await chatSession.create()
@@ -52,7 +59,7 @@ struct RootView: View {
         NavigationSplitView {
             
         } detail: {
-            ChatView(.init(viewModel.current))
+            ChatView(viewModel.chatViewModel)
         }
     }
     
@@ -60,7 +67,7 @@ struct RootView: View {
     var phoneView: some View {
         NavigationStack {
             ZStack{
-                ChatView(.init(viewModel.current))
+                ChatView(viewModel.chatViewModel)
                 if viewModel.isSidebarOpen {
                     sidebarLayer
                 }
@@ -91,10 +98,7 @@ struct RootView: View {
                 VStack {
                     HStack(alignment: .top, spacing: 0) { // 左に寄せるためHStackでwrap
                         ScrollView(.vertical, showsIndicators: false) {
-                            VStack(alignment: .leading, spacing: 16) {
-                                sidebar
-                            }
-                            .padding()
+                            sidebar
                         }
                         .frame(maxHeight: .infinity)
                         Spacer()
@@ -102,7 +106,7 @@ struct RootView: View {
                 }
                 .frame(width: geometry.size.width * 0.8, alignment: .topLeading)
                 .frame(maxHeight: .infinity, alignment: .top) // VStackを縦いっぱいに
-                .glassEffect(.regular, in: .rect(cornerRadius: 16.0))
+                .glassEffect(.regular, in: .rect(cornerRadius: 26))
             }
             .padding()
         }
@@ -110,25 +114,35 @@ struct RootView: View {
     
     @ViewBuilder
     var sidebar: some View {
-        NavigationLink(destination: { SettingsView(viewModel: .init())}) {
-            Label("設定", systemImage: "gearshape")
-        }
-        .tint(.primary)
-        Button(action: {viewModel.add()}) {
-            Label("追加", systemImage: "plus.circle")
-        }
-        .buttonStyle(.plain)
-        Divider()
-        ForEach(viewModel.chats) { chat in
-            Button(action: {viewModel.select(chat)}) {
-                Label(chat.title, systemImage: "")
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+        VStack(alignment: .leading, spacing: 32) {
+            NavigationLink(destination: { SettingsView(viewModel: .init())}) {
+                Label("設定", systemImage: "gearshape")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .tint(.primary)
+            Button(action: {viewModel.add()}) {
+                Label("新しいチャット", systemImage: "square.and.pencil")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .buttonStyle(.plain)
             Divider()
+            ForEach(viewModel.chats) { chat in
+                Button(action: {viewModel.select(chat)}) {
+                    Label(chat.title, systemImage: "")
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
+        .padding(.horizontal)
+        .padding(.vertical, 32)
+        
     }
 }
 

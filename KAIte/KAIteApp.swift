@@ -12,7 +12,16 @@ import SQLiteData
 struct MyApp: App {
     init() {
         prepareDependencies {
-            let databaseQueue = try! DatabaseQueue()
+            let databasePath = URL.documentsDirectory
+                .appending(path: "kaite.sqlite")
+                .path()
+            let database: DatabaseQueue
+            do {
+                database = try DatabaseQueue(path: databasePath)
+            } catch {
+                print(error)
+                fatalError()
+            }
 
             var migrator = DatabaseMigrator()
 
@@ -21,7 +30,8 @@ struct MyApp: App {
                     CREATE TABLE "chats" (
                         "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
                         "title" TEXT NOT NULL,
-                        "lastUpdated" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        "lastUpdated" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """).execute(db)
                 try #sql("""
@@ -29,13 +39,22 @@ struct MyApp: App {
                         "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
                         "chatId" TEXT NOT NULL,
                         "role" TEXT NOT NULL,
-                        "content" TEXT NOT NULL
+                        "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """).execute(db)
+                try #sql("""
+                    CREATE TABLE "blocks" (
+                        "id" TEXT PRIMARY KEY NOT NULL ON CONFLICT REPLACE DEFAULT (uuid()),
+                        "messageId" TEXT NOT NULL,
+                        "kind" TEXT NOT NULL,
+                        "content" TEXT NOT NULL,
+                        "createdAt" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """).execute(db)
             }
-            try! migrator.migrate(databaseQueue)
+            try! migrator.migrate(database)
 
-            $0.defaultDatabase = databaseQueue
+            $0.defaultDatabase = database
         }
     }
 

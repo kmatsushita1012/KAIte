@@ -16,15 +16,21 @@ protocol ChatSessionProtocol: Sendable {
     var isStreaming: Bool { get async }
     func create() async
     func reload() async
-    func send(_ message: String, in chat: Chat) async throws -> AsyncThrowingStream<String, Error>
+    func stop() async throws
+    func send(_ message: String, in chat: Chat) async throws -> AsyncThrowingStream<[Block], Error>
 }
 
 actor ChatSession: ChatSessionProtocol {
     @Dependency(ChatRepositoryKey.self) var chatRepository
     @Dependency(MessageRepositoryKey.self) var messageRepository
+    @Dependency(BlockRepositoryKey.self) var blockRepository
     @Dependency(FoundationModelClientKey.self) var foundationModel
     
     private(set) var isStreaming: Bool = false
+    private var task: Task<Void, Error>?
+    
+    private var blocks: [Block]?
+    private var message: Message?
     
     init() {}
     
@@ -36,20 +42,18 @@ actor ChatSession: ChatSessionProtocol {
         await foundationModel.reset()
     }
     
-    func send(_ message: String, in chat: Chat) async throws -> AsyncThrowingStream<String, Error> {
+    func send(_ text: String, in chat: Chat) async throws -> AsyncThrowingStream<[Block], Error> {
         var chat = chat
-        guard !message.isEmpty else { throw SomeError.unknown  }
+        guard !text.isEmpty else { throw SomeError.unknown  }
         
-        try await saveUserMessage(message, chatId: chat.id)
+        try await saveUserMessage(text, chatId: chat.id)
         
         
         isStreaming = true
         Task{
             let exist = try await chatRepository.exist(id: chat.id)
             if !exist {
-//                let result = try await foundationModel.title(message)
-                chat.title = message
-                
+                chat.title = text
                 try await chatRepository.add(chat)
             } else {
                 chat.lastUpdated = Date()
@@ -57,37 +61,139 @@ actor ChatSession: ChatSessionProtocol {
             }
         }
         
-        return AsyncThrowingStream { continuation in
-               Task {
-                   do {
-                       let stream = await foundationModel.chat(context: message)
-                       var content: String = ""
-                       for try await response in stream {
-                           content = response
-                           continuation.yield(response)
-                       }
-                       try await createAiMessage(chatId: chat.id, content: content)
-                       continuation.finish()
-                       isStreaming = false
-                   } catch {
-                       continuation.finish(throwing: error)
-                       isStreaming = false
-                   }
-               }
-           }
+        let stream =  AsyncThrowingStream { continuation in
+            task = Task {
+                do {
+                    let message = Message(id: UUID(), chatId: chat.id, role: .ai, createdAt: .now)
+                    self.message = message
+                    let messageId = message.id
+                    let stream = await foundationModel.chat(context: text)
+                    var buffer: String = ""
+                    blocks = []
+                    for try await response in stream {
+                        try Task.checkCancellation()
+                        let new = extractNewPart(response, from: buffer)
+                        buffer = response
+                        let lines = splitLinesAndDetectKind(new)
+                        for line in lines {
+                            // nil の場合は last の kind を引き継ぐ、last がなければ .plain
+                            let kind: Block.Kind = {
+                                if let lineKind = line.kind {
+                                    lineKind
+                                } else if let last = blocks?.last {
+                                    last.kind
+                                } else {
+                                    .plain
+                                }
+                            }()
+                            
+                            if let lastIndex = blocks?.indices.last, blocks?[lastIndex].kind == kind {
+                                // 前と同じ種類なら最後のBlockに追加
+                                blocks?[lastIndex].content += line.text
+                            } else {
+                                // 種類が変わったら新しいBlockを追加
+                                let block = Block(id: UUID(), messageId: messageId, kind: kind, content: line.text, createdAt: .now)
+                                blocks?.append(block)
+                            }
+                        }
+                        if let blocks {
+                            continuation.yield(blocks)
+                        }
+                    }
+                    try await save()
+                    continuation.finish()
+                    
+                } catch {
+                    isStreaming = false
+                    continuation.finish(throwing: error)
+                }
+            }
+        }
+        return stream
+    }
+    
+    func stop() async throws {
+        task?.cancel()
+        try await save()
+    }
+    
+    func save() async throws {
+        isStreaming = false
+        if let message, let blocks {
+            try await createAiMessage(message)
+            for block in blocks {
+                try await createAiBlock(block)
+            }
+            self.blocks = nil
+            self.message = nil
+        }
+    }
+    
+    private func extractNewPart(_ newText: String, from buffer: String, ) -> String {
+        let bufferCount = buffer.count
+        let newCount = newText.count
+        
+        guard newCount > bufferCount else { return "" }
+        
+        let startIndex = newText.index(newText.startIndex, offsetBy: bufferCount)
+        return String(newText[startIndex...])
+    }
+    
+    private func splitLinesAndDetectKind(_ text: String) -> [(text: String, kind: Block.Kind?)] {
+        let cleanedText = removeArtificialHeaders(text)
+            
+        let lines = cleanedText.components(separatedBy: .newlines)
+        
+        return lines.map { line in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard !trimmed.isEmpty else { return (line, nil) }
+            // 空行、記号だけ、数字だけ、英単語1単語だけの場合は nil
+            let pattern = #"^(?!.*\p{L})([\p{P}\p{S}]+|\d+|\d+[\.\)]|[-*+])$"#
+
+            if trimmed.range(of: pattern, options: .regularExpression) != nil {
+                // 記号・数字・箇条書きマーカーだけの場合
+                return (line, nil)
+            }
+            // 日本語の文字が1文字でも含まれているか確認
+            let japaneseRange = trimmed.range(of: #"[\p{Hiragana}\p{Katakana}\p{Han}]"#, options: .regularExpression)
+            return (line, japaneseRange != nil ? .plain : .artifact)
+        }
+    }
+    
+    private func removeArtificialHeaders(_ text: String) -> String {
+        // 行頭の記号・空白を無視して「補足」「本文」で始まる行を丸ごと削除（: の有無を問わない）
+        let pattern = #"^[\s\p{P}\p{S}]*?(補\s*足|本\s*文)\b.*$"#
+
+        let regex = try! NSRegularExpression(
+            pattern: pattern,
+            options: [.anchorsMatchLines]
+        )
+
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.stringByReplacingMatches(
+            in: text,
+            options: [],
+            range: range,
+            withTemplate: ""
+        )
     }
     
     private func saveUserMessage(_ text: String, chatId: Chat.ID) async throws {
-        try await messageRepository.add(Message(id: UUID(), chatId: chatId, role: .user, content: text))
+        let message: Message = .init(id: UUID(), chatId: chatId, role: .user, createdAt: .now)
+        try await messageRepository.add(message)
+        try await blockRepository.add(.init(id: UUID(), messageId: message.id , kind: .plain, content: text, createdAt: .now))
     }
     
-    private func createAiMessage(chatId: Chat.ID, content: String) async throws  {
-        let message = Message(id: UUID(), chatId: chatId, role: .ai, content: content)
+    private func createAiMessage(_ message: Message) async throws {
         try await messageRepository.add(message)
     }
     
-    private func updateAiMessage(_ message: Message) async throws {
-        try await messageRepository.update(message)
+    private func createAiBlock(_ block: Block) async throws {
+        try await blockRepository.add(block)
+    }
+    
+    private func updateAiBlock(_ block: Block) async throws {
+        try await blockRepository.update(block)
     }
 }
 

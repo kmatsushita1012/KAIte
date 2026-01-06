@@ -13,26 +13,40 @@ import SQLiteData
 @Observable
 final class UserBubbleViewModel {
     @ObservationIgnored
+    @FetchOne var message: Message
     
-    let message: Message
+    @ObservationIgnored
+    @FetchAll var blocks: [Block]
     
     init(_ message: Message){
-        self.message = message
+        self._message = FetchOne(wrappedValue: message, Message.where{ $0.id.eq(message.id) })
+        self._blocks = FetchAll(Block.where{ $0.messageId.eq(message.id) }.order{ $0.createdAt.asc() })
     }
 }
 
 struct UserBubble: View {
     let viewModel: UserBubbleViewModel
     
+    init(_ viewModel: UserBubbleViewModel) {
+        self.viewModel = viewModel
+    }
+    
     var body: some View {
         HStack {
             Spacer()
             VStack{
-                Markdown(viewModel.message.content)
+                ForEach(viewModel.blocks){ block in
+                    switch block.kind {
+                    case .plain:
+                        PlainContentView(block)
+                    case .artifact:
+                        ArtifactContentView(block)
+                    }
+                }
             }
-            .padding(8)
+            .padding()
             .background(Color.green.opacity(0.2))
-            .cornerRadius(8)
+            .cornerRadius(26)
         }
     }
 }

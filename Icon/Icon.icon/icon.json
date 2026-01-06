@@ -1,0 +1,55 @@
+{
+  "fill" : {
+    "automatic-gradient" : "extended-gray:1.00000,1.00000",
+    "orientation" : {
+      "start" : {
+        "x" : 0.5,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.5,
+        "y" : 0.7
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "image-name" : "Icon.005 2.png",
+          "name" : "Icon.005 2",
+          "opacity" : 0.95
+        },
+        {
+          "image-name" : "Icon.002 2.png",
+          "name" : "Icon.002 2",
+          "opacity" : 0.9
+        },
+        {
+          "image-name" : "Icon.003 2.png",
+          "name" : "Icon.003 2",
+          "opacity" : 0.9
+        },
+        {
+          "image-name" : "Icon.004 2.png",
+          "name" : "Icon.004 2",
+          "opacity" : 0.9
+        }
+      ],
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

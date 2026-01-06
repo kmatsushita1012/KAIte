@@ -15,55 +15,30 @@ import Sharing
 
 // MARK: - AIBubble
 struct AIStreamBubble: View {
-    var content: String
+    var blocks: [Block]
     
-    var body: some View {
-        VStack(alignment: .leading){
-            Markdown("\(content)")
-            .markdownBlockStyle(\.codeBlock) {
-                codeBlock($0)
-            }
-        }
-        .padding(8)
-        .background(Color.blue.opacity(0.1))
-        .cornerRadius(8)
-        .textSelection(.enabled)
+    init(_ blocks: [Block]) {
+        self.blocks = blocks
     }
     
-    @ViewBuilder
-     private func codeBlock(_ configuration: CodeBlockConfiguration) -> some View {
-         VStack(spacing: 0) {
-            HStack {
-                Text(configuration.language ?? "plain text")
-                 .font(.system(.caption, design: .monospaced))
-                 .fontWeight(.semibold)
-                 .foregroundColor(.primary)
-                Spacer()
-
-                Image(systemName: "clipboard")
-                .foregroundColor(.primary)
-                .disabled(true)
+    var body: some View {
+        HStack{
+            VStack(alignment: .leading){
+                ForEach(blocks){ block in
+                    switch block.kind {
+                    case .plain:
+                        PlainContentView(block)
+                    case .artifact:
+                        ArtifactContentView(block, isEnableTranslation: false)
+                    }
+                }
             }
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-
-            Divider()
-
-            VStack(alignment: .leading, spacing: 0) {
-               configuration.label
-                   .relativeLineSpacing(.em(0.25))
-                   .markdownTextStyle {
-                       FontFamilyVariant(.monospaced)
-                       FontSize(.em(0.85))
-                   }
-                   .fixedSize(horizontal: false, vertical: true)
-                   .frame(maxWidth: .infinity, alignment: .leading)
-                   .padding()
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-       }
-       .background(Color(.secondarySystemBackground))
-       .clipShape(RoundedRectangle(cornerRadius: 8))
-       .markdownMargin(top: .zero, bottom: .em(0.8))
-     }
+            .padding()
+            .background(Color.blue.opacity(0.1))
+            .cornerRadius(26)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer()
+        }
+    }
 }

@@ -28,7 +28,8 @@ struct ChatRepository: ChatRepositoryProtocol {
         let draft = Chat.Draft(
             id: chat.id,
             title: chat.title,
-            lastUpdated: chat.lastUpdated
+            lastUpdated: chat.lastUpdated,
+            createdAt: chat.createdAt
         )
         try await database.write { db in
             _ = try Chat.insert { draft }
@@ -80,7 +81,7 @@ struct MessageRepository: MessageRepositoryProtocol {
             id: message.id,
             chatId: message.chatId,
             role: message.role,
-            content: message.content
+            createdAt: message.createdAt
         )
         try await database.write { db in
             _ = try Message.insert { draft }
@@ -101,5 +102,59 @@ struct MessageRepository: MessageRepositoryProtocol {
                 .delete()
                 .execute(db)
         }
+    }
+}
+
+// MARK: - BlockRepository
+
+enum BlockRepositoryKey: DependencyKey {
+    static let liveValue: BlockRepositoryProtocol = BlockRepository()
+}
+
+protocol BlockRepositoryProtocol: Sendable {
+    func add(_ block: Block) async throws
+    func update(_ block: Block) async throws
+    func delete(_ id: Block.ID) async throws
+    func exist(id: Block.ID) async throws -> Bool
+}
+
+struct BlockRepository: BlockRepositoryProtocol {
+    
+    @Dependency(\.defaultDatabase) private var database
+
+    func add(_ block: Block) async throws {
+        let draft = Block.Draft(
+            id: block.id,
+            messageId: block.messageId,
+            kind: block.kind,
+            content: block.content,
+            createdAt: block.createdAt
+        )
+        try await database.write { db in
+            _ = try Block.insert { draft }
+                .execute(db)
+        }
+    }
+
+    func update(_ chat: Block) async throws {
+        try await database.write { db in
+            _ = try Block.update(chat)
+                .execute(db)
+        }
+    }
+
+    func delete(_ id: Block.ID) async throws {
+        try await database.write { db in
+            _ = try Block.find(id)
+                .delete()
+                .execute(db)
+        }
+    }
+    
+    func exist(id: Block.ID) async throws -> Bool {
+        let result = try await database.read { db in
+            try Block.where{ $0.id.eq(id) }.fetchOne(db)
+        }
+        return result != nil
     }
 }
