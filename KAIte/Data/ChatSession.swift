@@ -29,7 +29,7 @@ actor ChatSession: ChatSessionProtocol {
     private(set) var isStreaming: Bool = false
     private var task: Task<Void, Error>?
     
-    private var blocks: [Block]?
+    private var blocks: [Block] = []
     private var message: Message?
     
     init() {}
@@ -75,30 +75,28 @@ actor ChatSession: ChatSessionProtocol {
                         let new = extractNewPart(response, from: buffer)
                         buffer = response
                         let lines = splitLinesAndDetectKind(new)
+                        
                         for line in lines {
                             // nil の場合は last の kind を引き継ぐ、last がなければ .plain
-                            let kind: Block.Kind = {
-                                if let lineKind = line.kind {
-                                    lineKind
-                                } else if let last = blocks?.last {
-                                    last.kind
-                                } else {
-                                    .plain
-                                }
-                            }()
+                            let kind = line.kind ?? blocks.last?.kind ?? .plain
+                            if blocks.isEmpty {
+                                blocks.append(Block(id: UUID(), messageId: messageId, kind: kind, content: "", createdAt: .now))
+                            }
+                            let lastIndex = blocks.count - 1
                             
-                            if let lastIndex = blocks?.indices.last, blocks?[lastIndex].kind == kind {
+                            if  blocks[lastIndex].kind == kind {
                                 // 前と同じ種類なら最後のBlockに追加
-                                blocks?[lastIndex].content += line.text
+                                blocks[lastIndex].content += line.text
+                            } else if blocks.last?.kind == .artifact, blocks[lastIndex].content.count < 15 {
+                                let content = blocks[lastIndex].content + line.text
+                                blocks[lastIndex] = Block(id: UUID(), messageId: messageId, kind: kind, content: content, createdAt: .now)
                             } else {
                                 // 種類が変わったら新しいBlockを追加
                                 let block = Block(id: UUID(), messageId: messageId, kind: kind, content: line.text, createdAt: .now)
-                                blocks?.append(block)
+                                blocks.append(block)
                             }
                         }
-                        if let blocks {
-                            continuation.yield(blocks)
-                        }
+                        continuation.yield(blocks)
                     }
                     try await save()
                     continuation.finish()
@@ -119,12 +117,12 @@ actor ChatSession: ChatSessionProtocol {
     
     func save() async throws {
         isStreaming = false
-        if let message, let blocks {
+        if let message {
             try await createAiMessage(message)
             for block in blocks {
                 try await createAiBlock(block)
             }
-            self.blocks = nil
+            self.blocks = []
             self.message = nil
         }
     }
@@ -149,7 +147,7 @@ actor ChatSession: ChatSessionProtocol {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard !trimmed.isEmpty else { return (line, nil) }
             // 空行、記号だけ、数字だけ、英単語1単語だけの場合は nil
-            let pattern = #"^(?!.*\p{L})([\p{P}\p{S}]+|\d+|\d+[\.\)]|[-*+])$"#
+            let pattern = #"^(?!.*\p{L})([\p{P}\p{S}]+|\d+|\d+[\.\)]|[-*+])\n?$"#
 
             if trimmed.range(of: pattern, options: .regularExpression) != nil {
                 // 記号・数字・箇条書きマーカーだけの場合
