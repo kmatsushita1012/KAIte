@@ -16,23 +16,52 @@
     {
       "layers" : [
         {
-          "image-name" : "Icon.005 2.png",
-          "name" : "Icon.005 2",
-          "opacity" : 0.95
+          "fill" : {
+            "solid" : "extended-gray:1.00000,1.00000"
+          },
+          "glass" : false,
+          "image-name" : "Icon.007.png",
+          "name" : "Icon.007",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -295.2024102595144,
+              -304
+            ]
+          }
         },
         {
-          "image-name" : "Icon.002 2.png",
-          "name" : "Icon.002 2",
+          "image-name" : "Icon.006 2.png",
+          "name" : "Icon.006 2",
+          "opacity" : 0.9,
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -295.2024102595144,
+              -304
+            ]
+          }
+        },
+        {
+          "glass" : false,
+          "image-name" : "Icon.008.png",
+          "name" : "Icon.008",
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              -295.2024102595144,
+              -304
+            ]
+          }
+        },
+        {
+          "image-name" : "Icon.010 3.png",
+          "name" : "Icon.010 3",
           "opacity" : 0.9
         },
         {
-          "image-name" : "Icon.003 2.png",
-          "name" : "Icon.003 2",
-          "opacity" : 0.9
-        },
-        {
-          "image-name" : "Icon.004 2.png",
-          "name" : "Icon.004 2",
+          "image-name" : "Icon.011 4.png",
+          "name" : "Icon.011 4",
           "opacity" : 0.9
         }
       ],

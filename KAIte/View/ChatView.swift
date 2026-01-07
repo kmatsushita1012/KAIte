@@ -19,7 +19,7 @@ final class ChatViewModel {
     var showAid: Bool = false
     var inputText: String = {
         #if DEBUG
-        "HTTPSについてのレポートを、本文を英語で作成"
+        "HTTPSについてのレポートを、英語で作成"
         #else
         ""
         #endif

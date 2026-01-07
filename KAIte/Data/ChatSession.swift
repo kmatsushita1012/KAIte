@@ -129,6 +129,7 @@ actor ChatSession: ChatSessionProtocol {
         }
     }
     
+    // MARK: - Process Stream Text Output
     private func extractNewPart(_ newText: String, from buffer: String, ) -> String {
         let bufferCount = buffer.count
         let newCount = newText.count
@@ -142,7 +143,7 @@ actor ChatSession: ChatSessionProtocol {
     private func splitLinesAndDetectKind(_ text: String) -> [(text: String, kind: Block.Kind?)] {
         let cleanedText = removeArtificialHeaders(text)
             
-        let lines = cleanedText.components(separatedBy: .newlines)
+        let lines = splitLinesPreservingNewline(cleanedText)
         
         return lines.map { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -158,6 +159,23 @@ actor ChatSession: ChatSessionProtocol {
             let japaneseRange = trimmed.range(of: #"[\p{Hiragana}\p{Katakana}\p{Han}]"#, options: .regularExpression)
             return (line, japaneseRange != nil ? .plain : .artifact)
         }
+    }
+    
+    private func splitLinesPreservingNewline(_ text: String) -> [String] {
+        var result: [String] = []
+        var current = ""
+
+        for char in text {
+            current.append(char)
+            if char == "\n" {
+                result.append(current)
+                current = ""
+            }
+        }
+        if !current.isEmpty {
+            result.append(current)
+        }
+        return result
     }
     
     private func removeArtificialHeaders(_ text: String) -> String {
