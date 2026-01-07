@@ -76,8 +76,12 @@ struct RootView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar{
                 ToolbarItem(placement: .topBarLeading){
-                    Button(action: { viewModel.isSidebarOpen.toggle() }){
-                        Label("", systemImage: "line.3.horizontal")
+                    Button(action: {
+                        withAnimation {
+                            viewModel.isSidebarOpen.toggle()
+                        }
+                    }){
+                        Image(systemName: viewModel.isSidebarOpen ? "xmark": "line.3.horizontal")
                     }
                 }
             }
@@ -87,12 +91,12 @@ struct RootView: View {
     @ViewBuilder
     var sidebarLayer: some View {
         ZStack(alignment: .leading) {
-            
-            // ① 背景タップ検知レイヤー（枠外）
             Color.black.opacity(0.01)
                 .ignoresSafeArea()
                 .onTapGesture {
-                    viewModel.sidebarClosed()
+                    withAnimation {
+                        viewModel.sidebarClosed()
+                    }
                 }
             GeometryReader { geometry in
                 VStack {
@@ -121,7 +125,11 @@ struct RootView: View {
                     .contentShape(Rectangle())
             }
             .tint(.primary)
-            Button(action: {viewModel.add()}) {
+            Button(action: {
+                withAnimation{
+                    viewModel.add()
+                }
+            }) {
                 Label("新しいチャット", systemImage: "square.and.pencil")
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -130,7 +138,11 @@ struct RootView: View {
             .buttonStyle(.plain)
             Divider()
             ForEach(viewModel.chats) { chat in
-                Button(action: {viewModel.select(chat)}) {
+                Button(action: {
+                    withAnimation{
+                        viewModel.select(chat)
+                    }
+                }) {
                     Label(chat.title, systemImage: "")
                         .lineLimit(1)
                         .truncationMode(.tail)
